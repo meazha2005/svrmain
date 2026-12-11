@@ -28,7 +28,6 @@ const Footer = () => {
                 { name: "Track Order", path: "/track-order" },
                 { name: "Contact Us", path: "/contact" },
                 { name: "Cart", path: "/cart" },
-                { name: "Admin Portal", path: "/admin" },
               ].map((link) => (
                 <Link
                   key={link.path}
