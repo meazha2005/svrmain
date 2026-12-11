@@ -30,11 +30,23 @@ export async function apiFetch<T>(
   });
 
   const text = await response.text();
+  const contentType = response.headers.get("content-type") || "";
   let data: Record<string, unknown> = {};
   if (text) {
     try {
       data = JSON.parse(text) as Record<string, unknown>;
     } catch {
+      const trimmed = text.trimStart().toLowerCase();
+      if (
+        contentType.includes("text/html") ||
+        trimmed.startsWith("<!doctype") ||
+        trimmed.startsWith("<html")
+      ) {
+        throw new ApiError(
+          "API endpoint returned HTML instead of JSON. Check Vercel /api routing.",
+          response.status && response.status >= 400 ? response.status : 502
+        );
+      }
       data = { error: text };
     }
   }

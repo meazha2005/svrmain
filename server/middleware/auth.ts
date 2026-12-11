@@ -22,6 +22,16 @@ declare global {
   }
 }
 
+function getJwtSecret(): string {
+  if (!env.JWT_SECRET) {
+    throw new AppError(
+      "Server configuration error: JWT_SECRET environment variable must be set in production.",
+      500
+    );
+  }
+  return env.JWT_SECRET;
+}
+
 export function signAdminToken(user: AdminSessionUser): string {
   return jwt.sign(
     {
@@ -29,7 +39,7 @@ export function signAdminToken(user: AdminSessionUser): string {
       username: user.username,
       role: user.role,
     },
-    env.JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: "12h" }
   );
 }
@@ -62,8 +72,9 @@ export async function requireAdmin(
 
     let decoded: jwt.JwtPayload | string;
     try {
-      decoded = jwt.verify(token, env.JWT_SECRET);
-    } catch {
+      decoded = jwt.verify(token, getJwtSecret());
+    } catch (err) {
+      if (err instanceof AppError) throw err;
       throw new AppError("Session expired or invalid. Please log in again.", 401);
     }
 

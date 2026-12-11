@@ -1,19 +1,49 @@
 import mysql, { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import bcrypt from "bcryptjs";
-import { env } from "./env.js";
+import { env, getMissingDbEnvVars } from "./env.js";
+import { AppError } from "../middleware/security.js";
 
-export const pool: Pool = mysql.createPool({
-  host: env.DB_HOST,
-  port: env.DB_PORT,
-  user: env.DB_USER,
-  password: env.DB_PASS,
-  database: env.DB_NAME,
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-  decimalNumbers: true,
-  timezone: "+00:00",
-});
+let poolInstance: Pool | null = null;
+let readyPromise: Promise<void> | null = null;
+
+export function getPool(): Pool {
+  if (!poolInstance) {
+    const missing = getMissingDbEnvVars();
+    if (missing.length > 0) {
+      throw new AppError(
+        `Database configuration missing environment variable(s): ${missing.join(", ")}. Add them in Vercel Project Settings -> Environment Variables.`,
+        503
+      );
+    }
+
+    poolInstance = mysql.createPool({
+      host: env.DB_HOST,
+      port: env.DB_PORT,
+      user: env.DB_USER,
+      password: env.DB_PASS,
+      database: env.DB_NAME,
+      waitForConnections: true,
+      connectionLimit: env.IS_VERCEL ? 3 : 10,
+      maxIdle: env.IS_VERCEL ? 2 : 10,
+      idleTimeout: 30000,
+      connectTimeout: 10000,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000,
+      decimalNumbers: true,
+      timezone: "+00:00",
+    });
+  }
+  return poolInstance;
+}
+
+export async function closePool(): Promise<void> {
+  if (poolInstance) {
+    const closing = poolInstance;
+    poolInstance = null;
+    readyPromise = null;
+    await closing.end();
+  }
+}
 
 export type SqlValue = string | number | boolean | null | Date | Buffer;
 
@@ -21,7 +51,7 @@ export async function query<T extends RowDataPacket[]>(
   sql: string,
   params: SqlValue[] = []
 ): Promise<T> {
-  const [rows] = await pool.query<T>(sql, params);
+  const [rows] = await getPool().query<T>(sql, params);
   return rows;
 }
 
@@ -29,14 +59,14 @@ export async function execute(
   sql: string,
   params: SqlValue[] = []
 ): Promise<ResultSetHeader> {
-  const [result] = await pool.execute<ResultSetHeader>(sql, params);
+  const [result] = await getPool().execute<ResultSetHeader>(sql, params);
   return result;
 }
 
 export async function withTransaction<T>(
   fn: (conn: PoolConnection) => Promise<T>
 ): Promise<T> {
-  const conn = await pool.getConnection();
+  const conn = await getPool().getConnection();
   try {
     await conn.beginTransaction();
     const result = await fn(conn);
@@ -181,6 +211,7 @@ const SCHEMA_STATEMENTS: string[] = [
 ];
 
 async function migrateLegacySchema(): Promise<void> {
+  const pool = getPool();
   // Remove obsolete payment table if present
   await pool.query("DROP TABLE IF EXISTS svsvr_payments");
 
@@ -268,7 +299,40 @@ async function migrateLegacySchema(): Promise<void> {
   }
 }
 
+async function isSchemaAlreadyReady(): Promise<boolean> {
+  const rows = await query<RowDataPacket[]>(
+    `SELECT
+       (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+        WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN (
+          'svsvr_users', 'svsvr_products', 'svsvr_product_sizes', 'svsvr_product_prices',
+          'svsvr_orders', 'svsvr_order_items', 'svsvr_gallery', 'svsvr_contacts'
+        )) AS table_cnt,
+       (SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+        WHERE TABLE_SCHEMA = ? AND TABLE_NAME IN ('svsvr_categories', 'svsvr_payments')) AS legacy_cnt,
+       (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'svsvr_order_items' AND COLUMN_NAME = 'price_unit') AS has_price_unit`,
+    [env.DB_NAME, env.DB_NAME, env.DB_NAME]
+  );
+
+  const row = rows[0];
+  if (!row) return false;
+  if (
+    Number(row.table_cnt) !== 8 ||
+    Number(row.legacy_cnt) !== 0 ||
+    Number(row.has_price_unit) !== 1
+  ) {
+    return false;
+  }
+
+  const adminRows = await query<RowDataPacket[]>(
+    "SELECT id FROM svsvr_users WHERE username = ? LIMIT 1",
+    [env.ADMIN_USERNAME]
+  );
+  return adminRows.length > 0;
+}
+
 export async function initDatabase(): Promise<void> {
+  const pool = getPool();
   for (const ddl of SCHEMA_STATEMENTS) {
     await pool.query(ddl);
   }
@@ -288,4 +352,19 @@ export async function initDatabase(): Promise<void> {
     );
     console.log(`[DB] Seeded initial admin user "${env.ADMIN_USERNAME}" in svsvr_users.`);
   }
+}
+
+export async function ensureDatabaseReady(): Promise<void> {
+  if (!readyPromise) {
+    readyPromise = (async () => {
+      if (await isSchemaAlreadyReady()) {
+        return;
+      }
+      await initDatabase();
+    })().catch((err) => {
+      readyPromise = null;
+      throw err;
+    });
+  }
+  await readyPromise;
 }

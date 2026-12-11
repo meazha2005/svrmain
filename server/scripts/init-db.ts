@@ -1,4 +1,4 @@
-import { initDatabase, pool, query } from "../config/db.js";
+import { closePool, initDatabase, query } from "../config/db.js";
 import { RowDataPacket } from "mysql2/promise";
 
 async function main() {
@@ -8,7 +8,7 @@ async function main() {
   const tables = await query<RowDataPacket[]>("SHOW TABLES LIKE 'svsvr_%'");
   console.log("[DB INIT] Verified svsvr_* tables:", tables.map((r) => Object.values(r)[0]));
 
-  await pool.end();
+  await closePool();
 }
 
 main().catch((err) => {

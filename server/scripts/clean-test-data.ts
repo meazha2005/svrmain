@@ -1,4 +1,4 @@
-import { execute, pool, query } from "../config/db.js";
+import { closePool, execute, query } from "../config/db.js";
 import { RowDataPacket } from "mysql2/promise";
 
 async function main() {
@@ -27,7 +27,7 @@ async function main() {
     svsvr_gallery: counts[4][0].c,
   });
 
-  await pool.end();
+  await closePool();
 }
 
 main().catch((err) => {

@@ -16,6 +16,7 @@ export const loginRateLimiter = rateLimit({
   max: 15,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: { error: "Too many login attempts. Please wait 15 minutes and try again." },
 });
 
@@ -24,6 +25,7 @@ export const publicWriteRateLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: { error: "Too many requests from this IP. Please try again shortly." },
 });
 
@@ -32,6 +34,7 @@ export const apiRateLimiter = rateLimit({
   max: 500,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: { error: "Rate limit exceeded. Please slow down." },
 });
 
@@ -70,6 +73,28 @@ export function errorHandler(
     (err as { code?: string }).code === "LIMIT_FILE_SIZE"
   ) {
     res.status(400).json({ error: "Image file size exceeds 5 MB limit." });
+    return;
+  }
+
+  const dbErr = err as { code?: string };
+  if (
+    dbErr?.code &&
+    ["ETIMEDOUT", "ECONNREFUSED", "EHOSTUNREACH", "ENOTFOUND", "EACCES", "PROTOCOL_CONNECTION_LOST"].includes(
+      dbErr.code
+    )
+  ) {
+    console.error("[DB CONNECT ERROR]", dbErr.code, err);
+    res.status(503).json({
+      error: `Unable to reach database (${dbErr.code}). Ensure Vercel Environment Variables are set and cPanel Remote MySQL allows connections (%).`,
+    });
+    return;
+  }
+
+  if (dbErr?.code === "ER_ACCESS_DENIED_ERROR" || dbErr?.code === "ER_BAD_DB_ERROR") {
+    console.error("[DB AUTH ERROR]", dbErr.code, err);
+    res.status(503).json({
+      error: `Database authentication/schema error (${dbErr.code}). Verify DB_USER, DB_PASS, and DB_NAME environment variables.`,
+    });
     return;
   }
 

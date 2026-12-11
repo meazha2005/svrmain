@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import { Router } from "express";
 import { RowDataPacket, ResultSetHeader } from "mysql2/promise";
-import { execute, query, withTransaction } from "../config/db.js";
+import { ensureDatabaseReady, execute, query, withTransaction } from "../config/db.js";
+import { getMissingDbEnvVars } from "../config/env.js";
 import { AppError, asyncHandler, publicWriteRateLimiter } from "../middleware/security.js";
 import { fetchProductsWithVariants } from "../services/catalog.js";
 import {
@@ -30,13 +31,35 @@ function buildOrderNumber(): string {
   return `SVR-${y}${m}${d}-${rand}`;
 }
 
-router.get(
-  "/health",
-  asyncHandler(async (_req, res) => {
+router.get("/health", async (_req, res) => {
+  const missingEnv = getMissingDbEnvVars();
+  if (missingEnv.length > 0) {
+    res.status(503).json({
+      status: "error",
+      database: "not_configured",
+      missingEnv,
+      error: `Missing database environment variable(s): ${missingEnv.join(", ")}`,
+    });
+    return;
+  }
+
+  try {
+    await ensureDatabaseReady();
     await query<RowDataPacket[]>("SELECT 1 AS ok");
     res.json({ status: "ok", database: "connected", timestamp: new Date().toISOString() });
-  })
-);
+  } catch (err) {
+    const dbErr = err as { code?: string; message?: string };
+    res.status(503).json({
+      status: "error",
+      database: "disconnected",
+      code: dbErr?.code || "UNKNOWN",
+      error:
+        dbErr instanceof Error
+          ? dbErr.message
+          : "Database connection failed. Verify DB credentials and cPanel Remote MySQL access hosts (%).",
+    });
+  }
+});
 
 router.get("/config", (_req, res) => {
   res.json({ currency: "INR" });
