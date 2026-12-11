@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-server
+.env
+.env.local
+.env.example
+*.log
+.DS_Store
+php-storage
+
