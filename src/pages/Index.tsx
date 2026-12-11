@@ -6,13 +6,8 @@ import heroImage from "@/assets/hero-steel-rings.png";
 import Layout from "@/components/Layout";
 import AnimatedSection from "@/components/AnimatedSection";
 import { apiFetch, formatPriceWithGst } from "@/lib/api";
+import { BRANCH_CONTACTS } from "@/lib/contacts";
 import type { Product } from "@/types";
-
-const branchContacts = [
-  { name: "Chennai", phone: "9047111234" },
-  { name: "Thisayanvilai", phone: "9710812345" },
-  { name: "Vilupuram", phone: "9514971234" },
-] as const;
 
 const highlights = [
   {
@@ -113,7 +108,7 @@ const Index = () => {
                   Our Branches — Call or WhatsApp Direct
                 </div>
                 <div className="space-y-2">
-                  {branchContacts.map((branch) => (
+                  {BRANCH_CONTACTS.map((branch) => (
                     <div
                       key={branch.name}
                       className="flex items-center justify-between gap-2 bg-background/80 border border-border/80 rounded-xl px-3 py-2"

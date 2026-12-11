@@ -1,6 +1,7 @@
 import { MessageCircle, Phone } from "lucide-react";
 import { motion } from "framer-motion";
 import { useLocation } from "react-router-dom";
+import { PRIMARY_SUPPORT_PHONE } from "@/lib/contacts";
 
 const WhatsAppButton = () => {
   const { pathname } = useLocation();
@@ -18,7 +19,7 @@ const WhatsAppButton = () => {
       }`}
     >
       <motion.a
-        href="tel:+919514971234"
+        href={`tel:+91${PRIMARY_SUPPORT_PHONE}`}
         className="bg-[#0088cc] text-white p-3 md:p-3.5 rounded-full shadow-lg hover:shadow-xl transition-shadow"
         whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.95 }}
@@ -30,7 +31,7 @@ const WhatsAppButton = () => {
         <Phone className="w-5 h-5 md:w-6 md:h-6" />
       </motion.a>
       <motion.a
-        href="https://wa.me/919514971234"
+        href={`https://wa.me/91${PRIMARY_SUPPORT_PHONE}`}
         target="_blank"
         rel="noopener noreferrer"
         className="bg-[#25D366] text-white p-3 md:p-3.5 rounded-full shadow-lg hover:shadow-xl transition-shadow"

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { Phone, Mail, MapPin, ShieldCheck } from "lucide-react";
+import { Phone, Mail, MapPin, ShieldCheck, MessageCircle } from "lucide-react";
+import { BRANCH_CONTACTS } from "@/lib/contacts";
 
 const Footer = () => {
   return (
@@ -44,10 +45,34 @@ const Footer = () => {
           <div>
             <h4 className="font-greyhound text-primary mb-4">Contact Info</h4>
             <div className="flex flex-col gap-3 text-sm text-background/65">
-              <a href="tel:+919514971234" className="flex items-center gap-2 hover:text-primary transition-colors">
-                <Phone size={16} className="text-primary shrink-0" />
-                <span>+91 9514971234</span>
-              </a>
+              <div className="space-y-2.5">
+                {BRANCH_CONTACTS.map((branch) => (
+                  <div key={branch.name} className="flex items-start gap-2">
+                    <Phone size={15} className="text-primary mt-0.5 shrink-0" />
+                    <div className="leading-snug">
+                      <div className="font-medium text-background">{branch.name}</div>
+                      <div className="flex items-center gap-3 mt-0.5">
+                        <a
+                          href={`tel:+91${branch.phone}`}
+                          className="hover:text-primary transition-colors"
+                        >
+                          {branch.phone}
+                        </a>
+                        <a
+                          href={`https://wa.me/91${branch.phone}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`WhatsApp ${branch.name} branch`}
+                          className="inline-flex items-center gap-1 text-xs text-[#25D366] hover:underline"
+                        >
+                          <MessageCircle size={12} />
+                          <span>WhatsApp</span>
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
               <a
                 href="mailto:srivinayagarings1982@gmail.com"
                 className="flex items-center gap-2 hover:text-primary transition-colors break-all"
@@ -57,7 +82,7 @@ const Footer = () => {
               </a>
               <div className="flex items-start gap-2">
                 <MapPin size={16} className="text-primary mt-0.5 shrink-0" />
-                <span>Tisayanvilai • Thandalam • Villupuram, Tamil Nadu, India</span>
+                <span>Chennai • Thisayanvilai • Vilupuram, Tamil Nadu, India</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-background/50 pt-1">
                 <ShieldCheck size={15} className="text-primary shrink-0" />
